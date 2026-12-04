@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  sku          String    @id
+  name         String
+  type         String // STOCK | NON_STOCK | SERVICE
+  uom          String
+  category     String?
+  attributes   Json?
+  description  String?
+  status       String    @default("ACTIVE") // ACTIVE | DISCONTINUED
+  weightKg     String?
+  erpUpdatedAt DateTime?
+  syncedAt     DateTime  @default(now())
+  price        Price?
+  stock        Stock?
+  slug         Slug?
+
+  @@index([category])
+  @@index([status])
+}
+
+model Price {
+  sku        String   @id
+  price      String? // decimal string, may be null
+  currency   String
+  includeTax Boolean
+  fetchedAt  DateTime @default(now())
+  product    Product  @relation(fields: [sku], references: [sku], onDelete: Cascade)
+}
+
+model Stock {
+  sku       String   @id
+  tracked   Boolean
+  available String? // decimal string, null when not tracked
+  fetchedAt DateTime @default(now())
+  product   Product  @relation(fields: [sku], references: [sku], onDelete: Cascade)
+}
+
+model Slug {
+  slug    String  @id
+  sku     String  @unique
+  product Product @relation(fields: [sku], references: [sku], onDelete: Cascade)
+}
+
+model Redirect {
+  from String @id
+  to   String
+}
+
+model WebhookDelivery {
+  id          String    @id
+  type        String
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+}
+
+model SyncState {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

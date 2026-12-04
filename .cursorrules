@@ -1,0 +1,60 @@
+# Headless Next.js storefront on an ERP /public/v1 REST API
+
+## The backend
+
+- Only backend is the ERP `/public/v1` REST API. Spec is `docs/openapi.json`. Guide is `docs/erp-guide.md`.
+- ERP_BASE_URL is the full base INCLUDING `/public/v1`, e.g. https://erp-rosy-two.vercel.app/public/v1.
+- The API lives on the same domain as the staff web app under `/public/v1`. A GET to that path without a Bearer token may redirect to sign-in — that is normal, not a signal the host is wrong.
+- The ERP is source of truth for SKU, price, stock, tax, orders, fulfilment, accounts.
+- The shop owns: pages, cart state, checkout orchestration, card payment, CMS content, search index.
+- There is NO GET /products/:sku. Products come from Postgres populated by a sync job.
+- There are NO images, descriptions, SEO fields, category list, or parent/child links on /products.
+  Content comes from the CMS. Descriptions come from /sync/items.
+- There is NO server-side cart. Cart lives in the browser (Zustand + localStorage).
+- There is NO shipping rate calculation and NO payment capture in the ERP. Both belong to checkout (out of scope).
+- There is NO coupon engine. Only the automatic customer-group discount.
+- Returns and refunds are NOT available via /public/v1. Do not invent endpoints.
+
+## Types
+
+- NEVER hand-write ERP entity types. They are GENERATED from docs/openapi.json via `openapi-typescript` into src/lib/erp/schema.d.ts.
+- Friendly aliases live in src/lib/erp/types.ts. Import those, not `components['schemas'][...]` directly.
+
+## Money
+
+- All ERP money is a DECIMAL STRING ("24.00"). Never parse to Number, never use floats.
+- Use decimal.js for every arithmetic operation on prices, tax, totals, quantities.
+- Quantities are decimal strings too ("2").
+
+## Server / client boundary
+
+- ERP credentials and ERP calls are server-only. Never import src/lib/erp/* from any file with "use client".
+- Use Server Components for data reads; Server Actions for mutations.
+- The browser must never call the ERP directly. It calls Next.js route handlers / server actions only.
+
+## Auth
+
+- OAuth2 client-credentials → JWT, 15 min TTL. Cache in Upstash Redis with a distributed lock.
+- On 401: reset the token cache, retry once.
+- On 429/503: honour Retry-After, max 3 retries.
+
+## API shape
+
+- All ERP calls go through src/lib/erp/api.ts (openapi-fetch). Never call fetch() to the ERP anywhere else.
+- /prices and /availability accept max 50 SKUs per request. Always batch through chunk().
+- /products paginates by nextCursor (last SKU), limit 1–100. Follow until nextCursor === null.
+- /sync/items paginates by nextCursor + hasMore.
+- Order creation requires Idempotency-Key header matching ^[A-Za-z0-9_.:-]{8,128}$.
+  This is out of scope for now but do not remove the guard when stub code references it.
+
+## Webhooks
+
+- app/api/webhooks/erp/route.ts must read the RAW body, verify HMAC-SHA256 over "<t>.<rawBody>",
+  reject timestamps older than 5 minutes, dedupe on X-ERP-Delivery, return 2xx fast.
+- stock.changed carries SKUs only — follow with one /availability call for those SKUs.
+
+## Code style
+
+- TypeScript strict, no `any`. Every Server Action returns { ok: true, ... } | { ok: false, code, message }.
+- Tailwind CSS for styling. No CSS-in-JS.
+- All money formatting goes through fmt(money, currency) in src/lib/db/money.ts.
