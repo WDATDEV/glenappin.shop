@@ -22,7 +22,7 @@ describe("structured data", () => {
     expect(typeof offers.price).toBe("string");
     expect(offers.priceCurrency).toBe("GBP");
     expect(offers.availability).toBe("https://schema.org/InStock");
-    expect(offers.url).toBe("http://localhost:3000/p/harris-tweed-cap");
+    expect(offers.url).toBe("http://localhost:3000/product/CAP-TWEED");
   });
 
   it("marks a sold-out product out of stock and numbers breadcrumbs", () => {

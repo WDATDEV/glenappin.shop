@@ -43,7 +43,7 @@ export function CartLines({
           </span>
           <div className="min-w-0 flex-1">
             {line.slug ? (
-              <Link href={`/p/${line.slug}`} className="font-serif text-heading-4 no-underline hover:no-underline">
+              <Link href={`/product/${encodeURIComponent(line.sku)}`} className="font-serif text-heading-4 no-underline hover:no-underline">
                 {line.name}
               </Link>
             ) : (

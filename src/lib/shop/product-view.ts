@@ -40,9 +40,9 @@ export const defaultProductNotes = {
   materials: "Harris Tweed cloth is woven in the Outer Hebrides and stamped with the Orb.",
 } as const;
 
-/** Canonical path for a product. The public segment is the slug. */
-export function productUrl(product: { sku: string; slug: string }): string {
-  return `/p/${product.slug}`;
+/** Canonical path for a product. The public segment is the CRM SKU. */
+export function productUrl(product: { sku: string }): string {
+  return `/product/${encodeURIComponent(product.sku)}`;
 }
 
 export function priceLabel(price: string | null, currency: string | null): string {

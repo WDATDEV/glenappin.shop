@@ -1,8 +1,5 @@
-import { revalidateTag } from "next/cache";
-
 import { prisma } from "@/lib/db";
-import { getAvailability } from "@/lib/erp";
-import { chunks, isDecimalString } from "@/lib/sync/batch";
+import { clearCatalogueCache } from "@/lib/crm";
 import { stockSkus } from "@/lib/webhooks/payload";
 import { releaseDelivery } from "@/lib/webhooks/redis";
 
@@ -49,74 +46,10 @@ export async function processErpDelivery(job: ErpWebhookJob): Promise<void> {
 
 async function applyStockChanged(payload: unknown): Promise<void> {
   const skus = stockSkus(payload);
+  clearCatalogueCache();
   if (skus.length === 0) {
-    console.info("ERP stock.changed had no SKUs");
+    console.info("stock.changed had no SKUs");
     return;
   }
-
-  const updated: string[] = [];
-  for (const batch of chunks(skus, 50)) {
-    const items = (await getAvailability(batch)).items;
-    const known = await prisma.product.findMany({
-      where: { sku: { in: batch } },
-      select: { sku: true },
-    });
-    const knownSkus = new Set(known.map((row) => row.sku));
-    const returned = new Set<string>();
-
-    for (const raw of items) {
-      const stock = parseStock(raw);
-      if (!stock) {
-        console.info("ERP availability row was not valid", skuOf(raw));
-        continue;
-      }
-      returned.add(stock.sku);
-      if (!knownSkus.has(stock.sku)) {
-        console.info("ERP stock.changed skipped an unknown SKU", stock.sku);
-        continue;
-      }
-      await prisma.stock.upsert({
-        where: { sku: stock.sku },
-        create: {
-          sku: stock.sku,
-          tracked: stock.tracked,
-          available: stock.available,
-          fetchedAt: new Date(),
-        },
-        update: {
-          tracked: stock.tracked,
-          available: stock.available,
-          fetchedAt: new Date(),
-        },
-      });
-      revalidateTag(`product:${stock.sku}`);
-      updated.push(stock.sku);
-    }
-
-    for (const sku of batch) {
-      if (!returned.has(sku)) console.info("ERP availability omitted a SKU", sku);
-    }
-  }
-
-  if (updated.length > 0) revalidateTag("stock");
-}
-
-function parseStock(
-  value: unknown,
-): { sku: string; tracked: boolean; available: string | null } | null {
-  if (!value || typeof value !== "object") return null;
-  const row = value as { sku?: unknown; tracked?: unknown; available?: unknown };
-  if (typeof row.sku !== "string" || row.sku.length === 0) return null;
-  if (typeof row.tracked !== "boolean") return null;
-  if (row.available === null) return { sku: row.sku, tracked: row.tracked, available: null };
-  if (typeof row.available !== "string" || !isDecimalString(row.available)) return null;
-  return { sku: row.sku, tracked: row.tracked, available: row.available };
-}
-
-function skuOf(value: unknown): string {
-  if (value && typeof value === "object" && "sku" in value) {
-    const sku = (value as { sku?: unknown }).sku;
-    if (typeof sku === "string" && sku.length > 0) return sku;
-  }
-  return "(unknown)";
+  console.info("stock.changed cleared the CRM catalogue cache", skus.join(","));
 }

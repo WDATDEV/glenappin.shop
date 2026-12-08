@@ -67,14 +67,14 @@ describe("variants", () => {
     const colour = axes.find((axis) => axis.name === "Colour");
 
     expect(size?.values).toEqual([
-      { value: "L", href: "/p/t-shirt-red-l", current: false, soldOut: true },
-      { value: "M", href: "/p/t-shirt-red-m", current: true, soldOut: false },
+      { value: "L", href: "/product/TEE-RED-L", current: false, soldOut: true },
+      { value: "M", href: "/product/TEE-RED-M", current: true, soldOut: false },
     ]);
     expect(colour?.values).toEqual([
-      { value: "Navy", href: "/p/t-shirt-navy-m", current: false, soldOut: false },
-      { value: "Red", href: "/p/t-shirt-red-m", current: true, soldOut: false },
+      { value: "Navy", href: "/product/TEE-NAVY-M", current: false, soldOut: false },
+      { value: "Red", href: "/product/TEE-RED-M", current: true, soldOut: false },
     ]);
-    expect(productUrl(redM)).toBe("/p/t-shirt-red-m");
+    expect(productUrl(redM)).toBe("/product/TEE-RED-M");
   });
 
   it("builds category breadcrumbs from the ERP path", () => {

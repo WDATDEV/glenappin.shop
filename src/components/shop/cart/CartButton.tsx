@@ -6,7 +6,7 @@ import { countItems } from "@/lib/cart/qty";
 import { useCart } from "@/lib/cart/store";
 import { Button } from "@/components/ui/Button";
 
-export function CartButton() {
+export function CartButton({ className = "" }: { className?: string }) {
   const toggle = useCart((state) => state.toggle);
   const isOpen = useCart((state) => state.isOpen);
   const lines = useCart((state) => state.lines);
@@ -35,7 +35,7 @@ export function CartButton() {
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </span>
-      <Button variant="icon" aria-label={label} aria-expanded={isOpen} aria-haspopup="dialog" onClick={toggle}>
+      <Button variant="icon" className={className} aria-label={label} aria-expanded={isOpen} aria-haspopup="dialog" onClick={toggle}>
         <CartIcon />
       </Button>
       {count && count !== "0" ? (

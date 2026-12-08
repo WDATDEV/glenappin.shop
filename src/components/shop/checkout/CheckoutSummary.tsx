@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import { ShopImage } from "@/components/shop/ShopImage";
-import { Button } from "@/components/ui/Button";
 import { Link } from "@/components/ui/Link";
 import { subtotal } from "@/lib/cart/qty";
 import { useCart } from "@/lib/cart/store";
@@ -94,13 +93,9 @@ export function CheckoutSummary({
                 <ShopImage src={line.imageUrl} alt="" sizes="80px" />
               </span>
               <div className="min-w-0 flex-1">
-                {line.slug ? (
-                  <Link href={`/p/${line.slug}`} className="font-serif text-heading-4 no-underline hover:no-underline">
-                    {line.name}
-                  </Link>
-                ) : (
-                  <p className="font-serif text-heading-4">{line.name}</p>
-                )}
+                <Link href={`/product/${encodeURIComponent(line.sku)}`} className="font-serif text-heading-4 no-underline hover:no-underline">
+                  {line.name}
+                </Link>
                 <p className="mt-1 text-body-s text-neutral-500">{priceLabel(line.price, line.currency)}</p>
                 <p className="mt-2 text-body-s">Qty {line.qty}</p>
               </div>
@@ -114,9 +109,12 @@ export function CheckoutSummary({
           <span>{total && currency ? priceLabel(total, currency) : "—"}</span>
         </p>
       ) : null}
-      <Button className="mt-6 w-full cursor-not-allowed opacity-60 md:w-auto" disabled>
-        {payLabel}
-      </Button>
+      {shown.length > 0 ? (
+        <p className="mt-4 text-body-s text-neutral-500">
+          Shipping is not included in this total.
+        </p>
+      ) : null}
+      <p className="sr-only">{payLabel}</p>
     </div>
   );
 }

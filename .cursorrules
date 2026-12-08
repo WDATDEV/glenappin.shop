@@ -1,19 +1,16 @@
-# Headless Next.js storefront on an ERP /public/v1 REST API
+# Headless Next.js storefront on crm_WDAT
 
 ## The backend
 
-- Only backend is the ERP `/public/v1` REST API. Spec is `docs/openapi.json`. Guide is `docs/erp-guide.md`.
-- ERP_BASE_URL is the full base INCLUDING `/public/v1`, e.g. https://erp-rosy-two.vercel.app/public/v1.
-- The API lives on the same domain as the staff web app under `/public/v1`. A GET to that path without a Bearer token may redirect to sign-in — that is normal, not a signal the host is wrong.
-- The ERP is source of truth for SKU, price, stock, tax, orders, fulfilment, accounts.
-- The shop owns: pages, cart state, checkout orchestration, card payment, CMS content, search index.
-- There is NO GET /products/:sku. Products come from Postgres populated by a sync job.
-- There are NO images, descriptions, SEO fields, category list, or parent/child links on /products.
-  Content comes from the CMS. Descriptions come from /sync/items.
+- The storefront talks only to crm_WDAT at `CRM_BASE_URL` with a server-only `CRM_SHOP_TOKEN` (`crm_…`).
+- Catalogue, price, stock, category, and attributes come from `GET /api/v1/catalogue` and `GET /api/v1/catalogue/{sku}`.
+- The shop does not call the ERP and does not keep a second product catalogue in Postgres, Sanity, or WordPress.
+- The CRM is the only process that calls the ERP. ERP credentials stay in the CRM.
+- Card payment is `POST /api/v1/payments`, confirmed in the browser with the returned publishable key and PaymentIntent client secret, then read with `GET /api/v1/payments/{id}`. The shop never holds a Stripe secret key.
+- The payment total does not include shipping. Say so at checkout.
 - There is NO server-side cart. Cart lives in the browser (Zustand + localStorage).
-- There is NO shipping rate calculation and NO payment capture in the ERP. Both belong to checkout (out of scope).
-- There is NO coupon engine. Only the automatic customer-group discount.
-- Returns and refunds are NOT available via /public/v1. Do not invent endpoints.
+- There is NO coupon engine.
+- Do not invent CRM endpoints. The contract is the CRM `/api/v1` routes.
 
 ## Types
 
@@ -28,9 +25,9 @@
 
 ## Server / client boundary
 
-- ERP credentials and ERP calls are server-only. Never import src/lib/erp/* from any file with "use client".
+- CRM credentials and CRM calls are server-only. Never import src/lib/crm/* or src/lib/erp/* from any file with "use client".
 - Use Server Components for data reads; Server Actions for mutations.
-- The browser must never call the ERP directly. It calls Next.js route handlers / server actions only.
+- The browser must never call the CRM or the ERP directly. It calls Next.js route handlers / server actions only. The Stripe publishable key and PaymentIntent client secret are the only payment values that may reach the browser.
 
 ## Auth
 
@@ -40,18 +37,16 @@
 
 ## API shape
 
-- All ERP calls go through src/lib/erp/api.ts (openapi-fetch). Never call fetch() to the ERP anywhere else.
-- /prices and /availability accept max 50 SKUs per request. Always batch through chunk().
-- /products paginates by nextCursor (last SKU), limit 1–100. Follow until nextCursor === null.
-- /sync/items paginates by nextCursor + hasMore.
-- Order creation requires Idempotency-Key header matching ^[A-Za-z0-9_.:-]{8,128}$.
-  This is out of scope for now but do not remove the guard when stub code references it.
+- Shop catalogue and payment calls go through src/lib/crm. Never call fetch() to the CRM anywhere else.
+- `GET /api/v1/catalogue` pages with nextCursor, 100 items at a time. Follow until nextCursor is null.
+- A payment `reference` matches ^[A-Za-z0-9_.:-]{8,100}$.
+- Local catalog sync is not the shop catalogue. Do not read products, prices, or stock from Postgres for the storefront.
 
 ## Webhooks
 
 - app/api/webhooks/erp/route.ts must read the RAW body, verify HMAC-SHA256 over "<t>.<rawBody>",
   reject timestamps older than 5 minutes, dedupe on X-ERP-Delivery, return 2xx fast.
-- stock.changed carries SKUs only — follow with one /availability call for those SKUs.
+- stock.changed is forwarded by the CRM. Clear the shop catalogue cache. Do not call the ERP for availability.
 
 ## Code style
 

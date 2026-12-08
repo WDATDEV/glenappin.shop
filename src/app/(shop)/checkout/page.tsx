@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { CheckoutSummary } from "@/components/shop/checkout/CheckoutSummary";
+import { PaymentForm } from "@/components/shop/checkout/PaymentForm";
 import { PortableText } from "@/components/shop/PortableText";
 import { Container } from "@/components/ui/Container";
 import { Link } from "@/components/ui/Link";
@@ -24,6 +25,7 @@ export default async function CheckoutPage() {
         <PortableText value={page?.body} />
       </div>
       <CheckoutSummary payLabel="Pay" emptyLabel="Your bag is empty." />
+      <PaymentForm />
       <Link href="/cart" className="mt-8 inline-flex min-h-11 items-center">
         Back to your bag
       </Link>
